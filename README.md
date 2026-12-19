@@ -1,8 +1,8 @@
-# VizDL Specification (Version 1.0)
+# VizDL Specification (Version 1.1)
 
 VizDL (Visual Design Language) is a declarative format for describing 3D shapes, physical materials, and animations using structured TOML files.
 
-This repository shares the Version 1.0 specification of the file schemas and the ideas behind the model.
+This repository shares the Version 1.1 specification of the file schemas and the ideas behind the model.
 
 ---
 
@@ -137,4 +137,4 @@ animation = "orbital_spin"
 
 ## License
 
-VizDL Specification Version 1.0 is shared under the [MIT License](LICENSE).
+VizDL Specification Version 1.1 is shared under the [MIT License](LICENSE).

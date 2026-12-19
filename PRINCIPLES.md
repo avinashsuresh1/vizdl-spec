@@ -1,4 +1,4 @@
-# Principles of VizDL (Version 1.0)
+# Principles of VizDL (Version 1.1)
 
 This document explains the core ideas behind VizDL (Visual Design Language). It covers how curves, 3D shapes, materials, light, and motion are modeled.
 
