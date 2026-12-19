@@ -1,5 +1,8 @@
 name = "mirror_metal"
-description = "Polished conductor with high Drude plasma reflectance"
-energy_gap = 0.01
-electron_density = 0.95
+description = "Polished silver-like conductor with high Drude plasma energy and low collision damping"
+plasma_energy = 9.0
+damping = 0.02
+eps_inf = 3.7
+energy_gap = 3.9
 roughness = 0.04
+scattering = 0.0

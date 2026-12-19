@@ -12,7 +12,7 @@ VizDL describes 3D scenes using a few foundational concepts:
 
 1. **Curves Defined by Curvature**: Instead of placing control points, curves are described by how much they bend along their length. A straight line has zero curvature, a circle has constant curvature, and a spiral bends progressively.
 2. **Surfaces from Curves**: 3D shapes are created either by sweeping a 2D profile along a curve or by revolving it around an axis.
-3. **Materials from Physical Properties**: Rather than picking arbitrary RGB colors, materials are defined by basic physical properties (energy gap, electron density, roughness, excitation) representing real condensed-matter quantities calibrated to global physical boundaries declared in `visual.toml`. Materials obey conservation of energy ($R + T + A = 1$).
+3. **Materials from a 7-Parameter Physical Model**: Rather than picking arbitrary RGB colors or `is_metal` flags, materials are defined in physical units by seven parameters (`plasma_energy`, `damping`, `eps_inf`, `energy_gap`, `roughness`, `scattering`, and optional `excitation`) bounded by `visual.toml`. A single complex dielectric function unifies conductors and dielectrics while conserving energy ($R + T + A = 1$).
 4. **Light as Glowing Matter**: Light is emitted directly by objects whose materials have an excitation value greater than zero, rather than through standalone light entities.
 5. **Animation Through Four Core Motions**: Movement is organized into four basic types: sweeping along a path, revolving around an axis, morphing between shapes, and changing a material's glow.
 6. **Clear Identifiers**: Every curve, material, mesh, object, and animation has a mandatory `name` so parts can reference one another reliably.
@@ -40,7 +40,7 @@ A standard VizDL project organizes files with a global physical configuration an
 
 ```
 project/
-├── visual.toml   # Global physical scale boundaries (energy gap, electron density, roughness, excitation)
+├── visual.toml   # Global physical domain bounds (plasma_energy, damping, eps_inf, energy_gap, roughness, scattering, excitation)
 ├── profiles/     # 2D cross-sections and 3D paths
 ├── materials/    # Physical material definitions
 ├── meshes/       # 3D shapes made by sweep or revolve
@@ -64,12 +64,15 @@ curvature = 1.0
 ```
 
 ### 2. `materials/luminescent_crystal.toml`
-A clear, smooth material with a glowing excitation value:
+A clear, smooth dielectric with a glowing excitation value:
 ```toml
 name = "luminescent_crystal"
-energy_gap = 0.95         # Wide gap (transparent)
-electron_density = 0.35   # Low density (glass/crystal range)
+plasma_energy = 0.0       # Insulator (no free-electron plasma)
+damping = 0.0             # No free-electron Drude damping
+eps_inf = 2.28            # Optical glass permittivity (n ~ 1.51)
+energy_gap = 9.0          # Wide gap in eV (transparent across visible spectrum)
 roughness = 0.05          # Smooth surface
+scattering = 0.0          # Clear bulk medium (no volumetric scattering)
 excitation = 0.80         # Emits light
 ```
 

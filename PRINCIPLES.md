@@ -6,13 +6,13 @@ This document explains the core ideas behind VizDL (Visual Design Language). It 
 
 ## 1. Overview
 
-VizDL is built around a simple premise: describing 3D scenes using consistent physical and geometric ideas. 
+VizDL is built around a simple premise: describing 3D scenes using consistent physical and geometric ideas.
 
 Rather than treating shapes as arbitrary meshes, colors as arbitrary paints, and lights as invisible points in space, VizDL connects these concepts:
 - **Curves** are described by how much they bend (curvature).
 - **Surfaces** are made by sweeping or revolving curves.
 - **Rotations** happen in 2D planes, avoiding alignment problems like gimbal lock.
-- **Materials** are defined by physical properties (energy gap, electron density, roughness) that conserve energy ($R + T + A = 1$).
+- **Materials** are defined by a minimal 7-parameter physical model (`plasma_energy`, `damping`, `eps_inf`, `energy_gap`, `roughness`, `scattering`, `excitation`) that unifies metals and dielectrics and conserves energy ($R + T + A = 1$).
 - **Light** is emitted by excited matter rather than separate light bulbs.
 - **Motion** is organized into four basic transformations.
 
@@ -56,53 +56,56 @@ Behind the scenes, these planar rotations map to **rotors** in 3D Geometric Alge
 
 ---
 
-## 4. Materials and the Physical Triad
+## 4. Materials and the 7-Parameter Physical Model
 
-In VizDL, materials do not use arbitrary RGB color pickers. Instead, material appearance comes from four foundational physical properties that represent real condensed-matter quantities:
+In VizDL, materials do not use arbitrary RGB color pickers or binary `is_metal` switches. Instead, material appearance comes from seven irreducible physical parameters representing real condensed-matter quantities:
 
 ```toml
-[materials]
-energy_gap = <f64>        # Bandgap energy: determines metal vs dielectric (eV)
-electron_density = <f64>  # Conduction/valence density: determines refractive index and opacity (10^28 m^-3)
-roughness = <f64>         # Microfacet RMS slope: determines mirror specular vs diffuse scatter
-excitation = <f64>        # Optional: fractional electronic pumping that makes material glow
+plasma_energy = <f64>   # Free-electron plasma energy (hbar * omega_p, eV)
+damping = <f64>         # Electronic collision rate (hbar * gamma, eV)
+eps_inf = <f64>         # High-frequency bound-electron permittivity (dimensionless, >= 1.0)
+energy_gap = <f64>      # Interband / absorption onset energy (E_g, eV)
+roughness = <f64>       # Microfacet RMS slope alpha (dimensionless, [0.0, 1.0])
+scattering = <f64>      # Bulk volumetric scattering coefficient (sigma_s, m^-1)
+excitation = <f64>      # Optional: fractional electronic pumping for emission ([0.0, 1.0])
 ```
 
-### 4.1 Physical Reality and `visual.toml` Normalization
-Configuration in VizDL is not a collection of arbitrary abstract sliders—it represents physical reality. To allow materials to be specified either in normalized dimensionless units $[0.0, 1.0]$ or in raw physical numbers, VizDL defines the physical domain boundaries via `visual.toml`:
+### 4.1 Why Seven Parameters?
+Fewer parameters force hidden heuristics — such as guessing whether a material is a metal, hardcoding collision damping, fixing a dielectric background permittivity, or inferring bulk opacity from electron density. Each of the seven parameters controls a distinct physical degree of freedom:
 
-$$u = \frac{x - \min}{\max - \min} \iff x = \min + u \cdot (\max - \min)$$
+1. **`plasma_energy` ($\hbar\omega_p$, eV)**: Measures free conduction electrons. Setting it to `0.0` removes the Drude term completely (insulator/dielectric), while `8–16 eV` produces conductors (metals) naturally without an `is_metal` threshold.
+2. **`damping` ($\hbar\gamma$, eV)**: Controls how quickly free electrons scatter inside the bulk. Distinguishes mirror-bright silver and gold (`0.02–0.07 eV`) from duller metals like titanium or iron without hardcoding damping constants.
+3. **`eps_inf` ($\epsilon_\infty \ge 1.0$)**: Sets the bound-electron background permittivity. For dielectrics, it determines the refractive index $n = \sqrt{\epsilon_\infty}$ (glass $\approx 2.28$, diamond $\approx 5.84$); for noble metals like gold and copper, it captures $d$-band polarization screening.
+4. **`energy_gap` ($E_g$, eV)**: Sets the onset of interband electronic absorption. Determines why quartz ($9\text{ eV}$) is clear, amber/crimson pigments absorb blue/green, and gold ($2.4\text{ eV}$) reflects warm yellow instead of neutral silver.
+5. **`roughness` ($\alpha \in [0.0, 1.0]$)**: Sets surface microfacet RMS slope for GGX specular reflection and Smith masking-shadowing.
+6. **`scattering` ($\sigma_s$, $\text{m}^{-1}$)**: Controls bulk volumetric scattering inside the medium, cleanly separating clear glass and resin ($\sigma_s = 0$) from translucent polymers and opaque ceramics or plastics (high $\sigma_s$) without density cutoffs.
+7. **`excitation` ($\epsilon \in [0.0, 1.0]$)**: Controls non-thermal electronic pumping that turns matter into a physical light emitter.
 
-Implementations provide clearly labelled code-level defaults, while a workspace `visual.toml` strictly overrides them when present. The default physical maxima are designed to be clean, memorable integers:
+### 4.2 Direct Physical Units and `visual.toml` Bounds
+Material properties are declared directly in their physical units so there is no ambiguity around values near or below `1.0` (such as `eps_inf = 1.0` or `damping = 0.04 eV`).
+
+Workspace domain boundaries are declared in `visual.toml` for validation and optional internal normalization:
 
 | Property | Default Domain | Physical Unit | Physical Scale Rationale |
 | :--- | :--- | :--- | :--- |
-| **`energy_gap`** | $[0.0, \mathbf{10.0}]$ | $\text{eV}$ | Spans metals ($0.0\text{ eV}$), visible semiconductors ($1.1 - 2.5\text{ eV}$), diamond ($5.5\text{ eV}$), and fused quartz ($\sim 9.0\text{ eV}$) up to deep-UV optical insulators ($10.0\text{ eV}$). |
-| **`electron_density`** | $[0.0, \mathbf{20.0}]$ | $10^{28}\text{ m}^{-3}$ | Atomic packing scale ($\sim 10^{28}\text{ atoms/m}^3$). Captures vacuum ($0.0$), gold ($5.9$), and dense conductors like aluminum ($18.1$). |
-| **`roughness`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Microfacet RMS slope $\alpha$: atomically flat specular mirror ($0.0$) to Lambertian diffuse ($1.0$). |
-| **`excitation`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Fractional population inversion $N_{\text{excited}} / N_{\text{total}}$: ground state ($0.0$) to complete inversion ($1.0$). |
+| **`plasma_energy`** | $[0.0, \mathbf{20.0}]$ | $\text{eV}$ | Insulators ($0.0$), Ag/Au ($\approx 9.0$), Cu ($\approx 10.8$), up to dense conductors like Al ($\approx 15.8$). |
+| **`damping`** | $[0.0, \mathbf{5.0}]$ | $\text{eV}$ | Lossless ($0.0$), noble metals ($0.02\text{–}0.07$), up to heavily damped conductors. |
+| **`eps_inf`** | $[1.0, \mathbf{20.0}]$ | dimensionless | Vacuum ($1.0$), fused silica ($\approx 2.12$), glass ($\approx 2.28$), diamond ($\approx 5.84$), $d$-band metals ($\approx 3.7\text{–}10$). |
+| **`energy_gap`** | $[0.0, \mathbf{10.0}]$ | $\text{eV}$ | Gapless ($0.0$), visible absorption edges ($1.6\text{–}3.1$), diamond ($5.5$), fused quartz ($\approx 9.0$). |
+| **`roughness`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Microfacet RMS slope $\alpha$: mirror ($0.0$) to rough diffuse-like surface ($1.0$). |
+| **`scattering`** | $[0.0, \mathbf{1000.0}]$ | $\text{m}^{-1}$ | Clear optical media ($0.0$) through translucent resins to opaque ceramics and plastics. |
+| **`excitation`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Fractional population inversion $N_{\text{excited}} / N_{\text{total}}$: ground state ($0.0$) to inversion ($1.0$). |
 
-### 4.2 Energy Gap ($E_g$)
-The bandgap energy represents the quantum threshold needed to excite an electron into the conduction band:
-- **Metals / Conductors ($E_g \le 0.05$ or $\le 0.5\text{ eV}$)**: The material has free electrons forming a Fermi-Dirac plasma sea. Light cannot penetrate ($T = 0$), resulting in strong metallic reflection ($R \approx 0.85 - 0.98$).
-- **Dielectrics / Insulators ($E_g > 0.05$ or $> 0.5\text{ eV}$)**: Electrons are bound. Photons with energy lower than the gap pass through freely:
-  - *Wide gap ($E_g \ge 0.90$ or $\ge 9.0\text{ eV}$)*: All visible light passes through without absorption, producing transparent glass, crystal, or quartz.
-  - *Narrower gap ($0.05 < E_g < 0.90$)*: Higher-energy blue and green photons are absorbed while lower-energy red photons scatter or transmit, producing rich natural material colors like amber, gold, or crimson.
+### 4.3 Unified Optical Response and Separation of Concerns
+The complex dielectric function unifies conductors and dielectrics in a single equation:
 
-### 4.3 Electron Density ($\rho_e$)
-Governs how strongly light refracts when entering the material (refractive index $n = \sqrt{1 + 1.42 \rho_e}$):
-- **Clear / Transmissive ($\rho_e \le 0.40$ or $\le 8.0 \times 10^{28}\text{ m}^{-3}$)**: Low valence electron density produces low internal scattering. Materials act as transmissive optical bodies (glasses, resins, crystals).
-- **Opaque Bulk ($\rho_e > 0.40$ or $> 8.0 \times 10^{28}\text{ m}^{-3}$)**: Higher density causes light to scatter repeatedly inside the material, extinguishing transmission ($T = 0$) like ceramics, stones, and dense plastics.
+$$\tilde{\epsilon}(\omega) = \epsilon_\infty - \frac{\omega_p^2}{\omega^2 + i\gamma\omega} + \tilde{\epsilon}_{\text{interband}}(\omega; E_g)$$
 
-### 4.4 Surface Roughness ($\sigma$)
-Controls microfacet root-mean-square slope variance $\alpha_{\text{GGX}}$:
-- $\sigma = 0.0$: Perfectly smooth, mirror-like specular reflections.
-- $\sigma = 1.0$: Fully diffuse Lambertian scatterer.
+From $\tilde{n}(\omega) = \sqrt{\tilde{\epsilon}(\omega)} = n(\omega) + i\kappa(\omega)$, exact unpolarized complex Fresnel reflectance and Beer–Lambert extinction emerge directly, conserving energy everywhere:
 
-### 4.5 Conservation of Energy
-Under all circumstances, materials follow thermodynamic conservation:
 $$\text{Reflected} + \text{Transmitted} + \text{Absorbed} = 1.0$$
-Energy is never artificially created or lost.
+
+To keep materials strictly intrinsic, **thickness** $d$ belongs to object geometry, **lighting/environment** belongs to the scene, and **exposure/tone mapping** belongs to the camera. When exact laboratory optical curves are required beyond the 7-parameter analytic model, tabulated $(n(\lambda), \kappa(\lambda))$ spectra can be layered as a future extension.
 
 ---
 

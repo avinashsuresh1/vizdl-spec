@@ -1,5 +1,8 @@
 name = "dielectric_glass"
-description = "Pure optical glass with wide bandgap and low electron density"
-energy_gap = 0.95
-electron_density = 0.36
+description = "Pure optical glass with wide bandgap, zero plasma density, and zero bulk scattering"
+plasma_energy = 0.0
+damping = 0.0
+eps_inf = 2.28
+energy_gap = 9.0
 roughness = 0.02
+scattering = 0.0

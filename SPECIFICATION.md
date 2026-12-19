@@ -7,7 +7,7 @@ The complete declarative TOML specification for VizDL (Visual Design Language) V
 ## 0. Physical Domain Configuration (`visual.toml`)
 
 Defines the global physical scale boundaries for condensed-matter properties within a VizDL workspace.
-Properties represent real physical quantities; implementations normalize them to dimensionless intervals $[0.0, 1.0]$ based on these bounds:
+Material properties are declared in their canonical physical units (`eV`, `m^-1`, or dimensionless). Implementations use `visual.toml` bounds for domain validation and, when needed internally, to map physical values $x$ into dimensionless intervals $[0.0, 1.0]$:
 
 $$u = \frac{x - \min}{\max - \min} \iff x = \min + u \cdot (\max - \min)$$
 
@@ -16,17 +16,29 @@ $$u = \frac{x - \min}{\max - \min} \iff x = \min + u \cdot (\max - \min)$$
 name = "<string>"                 # Optional. Configuration name (default: "VisualWorld").
 description = "<string>"          # Optional. Description of physical domain scale.
 
-[properties.energy_gap]           # Bandgap energy domain
-min = <f64>                       # Minimum bandgap in eV (default: 0.0 eV, metallic plasma).
-max = <f64>                       # Maximum bandgap in eV (default: 10.0 eV, deep-UV insulator cutoff).
+[properties.plasma_energy]        # Free-electron plasma energy domain (hbar * omega_p)
+min = <f64>                       # Minimum plasma energy in eV (default: 0.0 eV, insulators).
+max = <f64>                       # Maximum plasma energy in eV (default: 20.0 eV, dense metals).
 
-[properties.electron_density]     # Valence/conduction electron density domain
-min = <f64>                       # Minimum electron density in 10^28 m^-3 (default: 0.0, vacuum).
-max = <f64>                       # Maximum electron density in 10^28 m^-3 (default: 20.0, dense conductor packing).
+[properties.damping]              # Electronic collision / Drude damping rate domain (hbar * gamma)
+min = <f64>                       # Minimum damping energy in eV (default: 0.0 eV, lossless).
+max = <f64>                       # Maximum damping energy in eV (default: 5.0 eV, strongly damped conductors).
+
+[properties.eps_inf]              # High-frequency bound-electron background permittivity domain
+min = <f64>                       # Minimum relative permittivity (default: 1.0, vacuum).
+max = <f64>                       # Maximum relative permittivity (default: 20.0, high-index media).
+
+[properties.energy_gap]           # Interband / absorption onset energy domain
+min = <f64>                       # Minimum energy gap in eV (default: 0.0 eV, gapless).
+max = <f64>                       # Maximum energy gap in eV (default: 10.0 eV, deep-UV insulators).
 
 [properties.roughness]            # Microfacet surface roughness domain
 min = <f64>                       # Minimum RMS slope alpha (default: 0.0, specular mirror).
-max = <f64>                       # Maximum RMS slope alpha (default: 1.0, Lambertian diffuse).
+max = <f64>                       # Maximum RMS slope alpha (default: 1.0, rough matte surface).
+
+[properties.scattering]           # Bulk volumetric scattering coefficient domain
+min = <f64>                       # Minimum scattering coefficient in m^-1 (default: 0.0, clear medium).
+max = <f64>                       # Maximum scattering coefficient in m^-1 (default: 1000.0, opaque bulk).
 
 [properties.excitation]           # Resonant electronic excitation domain
 min = <f64>                       # Minimum fractional population (default: 0.0, ground state).
@@ -38,10 +50,13 @@ Implementations MUST define clearly labelled code-level defaults. When a `visual
 
 | Property | Default Min | Default Max | Physical Unit | Physical Scale Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `energy_gap` | `0.0` | `10.0` | $\text{eV}$ | Metals ($0\text{ eV}$) to deep-UV optical insulators ($\le 10\text{ eV}$) |
-| `electron_density` | `0.0` | `20.0` | $10^{28}\text{ m}^{-3}$ | Atomic packing scale: vacuum ($0$) to dense conductors (Al at $18.1$) |
-| `roughness` | `0.0` | `1.0` | dimensionless | Microfacet RMS slope $\alpha$: specular ($0$) to Lambertian ($1$) |
-| `excitation` | `0.0` | `1.0` | dimensionless | Fractional population $N_{\text{excited}} / N_{\text{total}}$: ground ($0$) to inversion ($1$) |
+| `plasma_energy` | `0.0` | `20.0` | $\text{eV}$ | Free-electron plasma energy $\hbar\omega_p$: insulators ($0\text{ eV}$) to dense metals (Ag/Au $\approx 9\text{ eV}$, Al $\approx 15.8\text{ eV}$) |
+| `damping` | `0.0` | `5.0` | $\text{eV}$ | Collision rate $\hbar\gamma$: ideal lossless ($0\text{ eV}$), Ag/Au ($0.02\text{–}0.07\text{ eV}$), lossy metals (Ti/Fe) higher |
+| `eps_inf` | `1.0` | `20.0` | dimensionless | Bound-electron background permittivity $\epsilon_\infty$: vacuum ($1.0$), glass ($\approx 2.28$), diamond ($\approx 5.84$), noble-metal $d$-bands ($\approx 3.7\text{–}10$) |
+| `energy_gap` | `0.0` | `10.0` | $\text{eV}$ | Interband / absorption onset $E_g$: gapless ($0\text{ eV}$), Au ($\approx 2.4\text{ eV}$), diamond ($5.5\text{ eV}$), quartz ($\approx 9.0\text{ eV}$) |
+| `roughness` | `0.0` | `1.0` | dimensionless | Microfacet RMS slope $\alpha$: specular mirror ($0.0$) to rough diffuse-like surface ($1.0$) |
+| `scattering` | `0.0` | `1000.0` | $\text{m}^{-1}$ | Bulk volumetric scattering $\sigma_s$: optically clear ($0.0$) to opaque ceramics and plastics |
+| `excitation` | `0.0` | `1.0` | dimensionless | Fractional population $N_{\text{excited}} / N_{\text{total}}$: ground ($0.0$) to inversion ($1.0$) |
 
 ---
 
@@ -93,20 +108,40 @@ curvature = <f64> | [<f64>, ...] | [{ power = <u32>, coeff = <f64> }, ...] # Req
 
 ## 2. Materials (`materials/*.toml`)
 
-Defines optical and condensed-matter physical properties from first principles.
-Properties represent physical quantities. In `materials/*.toml`, properties can be declared either:
-1. **Normalized**: Dimensionless fractions in $[0.0, 1.0]$, mapped to physical space via the domain bounds $[ \min, \max ]$ declared in `visual.toml` (or standard defaults).
-2. **Physical**: Raw physical values ($x > 1.0$), which implementations normalize according to $u = \frac{x - \min}{\max - \min}$.
+Defines optical and condensed-matter physical properties using a minimal 7-parameter analytic model that unifies conductors, semiconductors, clear dielectrics, opaque polymers, and emissive matter without arbitrary material-type flags.
 
-Light emission is defined by electronic excitation ($\epsilon > 0.0$); no external light entities exist.
+All values are declared directly in their canonical physical units (no implicit `<= 1.0` normalization heuristic, which avoids ambiguity for parameters such as `eps_inf >= 1.0` or `damping` in `0.02–0.5 eV`).
 
+### 2.1 Unified Analytic Optical Model
+The complex relative permittivity $\tilde{\epsilon}(\omega)$ combines bound-electron screening, free-electron Drude response, and interband onset absorption:
+
+$$\tilde{\epsilon}(\omega) = \epsilon_\infty - \frac{\omega_p^2}{\omega^2 + i\gamma\omega} + \tilde{\epsilon}_{\text{interband}}(\omega; E_g)$$
+
+- When `plasma_energy = 0.0`, the Drude term vanishes and the material behaves as a dielectric with background refractive index $n = \sqrt{\epsilon_\infty}$ below `energy_gap`.
+- When `plasma_energy > 0.0`, the Drude term drives metallic reflection, with `damping` controlling specular efficiency and `eps_inf` + `energy_gap` capturing interband color (e.g., gold, copper vs. silver, aluminum).
+- Complex refractive index $\tilde{n}(\omega) = n(\omega) + i\kappa(\omega) = \sqrt{\tilde{\epsilon}(\omega)}$ ($\kappa \ge 0$) drives exact unpolarized complex Fresnel reflectance $R(\theta, \omega)$ and Beer–Lambert extinction $T(\lambda) = \exp(-4\pi\kappa(\lambda) d / \lambda)$.
+- Bulk volumetric scattering is governed by `scattering` ($\sigma_s$), while surface microfacet distribution and masking-shadowing are governed by `roughness` ($\alpha$).
+- Light emission is defined by electronic excitation (`excitation > 0.0`); no external light entities exist.
+
+### 2.2 Separation of Concerns
+Material definitions describe **intrinsic matter only**:
+- Physical **optical path thickness** $d$ ($\text{m}$) belongs to object geometry.
+- **Lighting / environment radiance** belongs to the scene.
+- **Exposure / display tone mapping** belongs to the camera.
+
+*(Implementations may optionally support tabulated $(n(\lambda), \kappa(\lambda))$ spectral datasets as a future extension when measured laboratory curves are required beyond the 7-parameter analytic model.)*
+
+### 2.3 Schema
 ```toml
 name = "<string>"                 # Required. Unique material identifier.
 description = "<string>"          # Optional.
-energy_gap = <f64>                # Required. Bandgap energy. Normalized [0.0, 1.0] or physical eV (default max: 10.0 eV).
-electron_density = <f64>          # Required. Electron density. Normalized [0.0, 1.0] or physical 10^28 m^-3 (default max: 20.0).
-roughness = <f64>                 # Required. Microfacet roughness RMS slope alpha [0.0, 1.0].
-excitation = <f64>                # Optional. Default: 0.0. Normalized electronic excitation level (glow emission) [0.0, 1.0].
+plasma_energy = <f64>             # Required. Free-electron plasma energy (hbar * omega_p) in eV (>= 0.0; 0.0 for insulators).
+damping = <f64>                   # Required. Electronic collision rate (hbar * gamma) in eV (>= 0.0).
+eps_inf = <f64>                   # Required. High-frequency bound-electron permittivity (>= 1.0).
+energy_gap = <f64>                # Required. Interband / absorption onset energy (E_g) in eV (>= 0.0).
+roughness = <f64>                 # Required. Microfacet roughness RMS slope alpha in [0.0, 1.0].
+scattering = <f64>                # Required. Bulk volumetric scattering coefficient (sigma_s) in m^-1 (>= 0.0).
+excitation = <f64>                # Optional. Default: 0.0. Fractional electronic excitation (emission) in [0.0, 1.0].
 ```
 
 ---

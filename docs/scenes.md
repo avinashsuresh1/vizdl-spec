@@ -67,7 +67,7 @@ scale = 2.0
 # Inner metallic planet
 [[objects]]
 name = "inner_planet"
-object = "iron_orb" # Passive metal (energy_gap = 0.01, excitation = 0.0)
+object = "iron_orb" # Passive metal (plasma_energy > 0.0, excitation = 0.0)
 animation = "inner_orbit"
 start_time = 0.0
 

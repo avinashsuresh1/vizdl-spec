@@ -1,6 +1,9 @@
 name = "radiant_sun"
-description = "Active matter with maximum quantum electronic pumping"
-energy_gap = 0.55
-electron_density = 0.40
-roughness = 0.20
+description = "Active matter with maximum quantum electronic pumping and opaque diffusive surface"
+plasma_energy = 0.0
+damping = 0.0
+eps_inf = 1.0
+energy_gap = 2.6
+roughness = 0.55
+scattering = 1000.0
 excitation = 1.0
