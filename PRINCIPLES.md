@@ -12,7 +12,7 @@ Rather than treating shapes as arbitrary meshes, colors as arbitrary paints, and
 - **Curves** are described by how much they bend (curvature).
 - **Surfaces** are made by sweeping or revolving curves.
 - **Rotations** happen in 2D planes, avoiding alignment problems like gimbal lock.
-- **Materials** are defined by a minimal 7-parameter physical model (`plasma_energy`, `damping`, `eps_inf`, `energy_gap`, `roughness`, `scattering`, `excitation`) that unifies metals and dielectrics and conserves energy ($R + T + A = 1$).
+- **Materials** are defined by a minimal 7-parameter physical model (`plasma_energy`, `electron_damping`, `refractive_index`, `energy_gap`, `roughness`, `scattering`, `excitation`) that unifies metals and dielectrics and conserves energy ($R + T + A = 1$).
 - **Light** is emitted by excited matter rather than separate light bulbs.
 - **Motion** is organized into four basic transformations.
 
@@ -62,8 +62,8 @@ In VizDL, materials do not use arbitrary RGB color pickers or binary `is_metal` 
 
 ```toml
 plasma_energy = <f64>   # Free-electron plasma energy (hbar * omega_p, eV)
-damping = <f64>         # Electronic collision rate (hbar * gamma, eV)
-eps_inf = <f64>         # High-frequency bound-electron permittivity (dimensionless, >= 1.0)
+electron_damping = <f64> # Electronic collision rate (hbar * gamma, eV)
+refractive_index = <f64> # High-frequency bound-electron refractive index (dimensionless, >= 1.0; squared internally to eps_inf = n^2)
 energy_gap = <f64>      # Interband / absorption onset energy (E_g, eV)
 roughness = <f64>       # Microfacet RMS slope alpha (dimensionless, [0.0, 1.0])
 scattering = <f64>      # Bulk volumetric scattering coefficient (sigma_s, m^-1)
@@ -74,23 +74,23 @@ excitation = <f64>      # Optional: fractional electronic pumping for emission (
 Fewer parameters force hidden heuristics — such as guessing whether a material is a metal, hardcoding collision damping, fixing a dielectric background permittivity, or inferring bulk opacity from electron density. Each of the seven parameters controls a distinct physical degree of freedom:
 
 1. **`plasma_energy` ($\hbar\omega_p$, eV)**: Measures free conduction electrons. Setting it to `0.0` removes the Drude term completely (insulator/dielectric), while `8–16 eV` produces conductors (metals) naturally without an `is_metal` threshold.
-2. **`damping` ($\hbar\gamma$, eV)**: Controls how quickly free electrons scatter inside the bulk. Distinguishes mirror-bright silver and gold (`0.02–0.07 eV`) from duller metals like titanium or iron without hardcoding damping constants.
-3. **`eps_inf` ($\epsilon_\infty \ge 1.0$)**: Sets the bound-electron background permittivity. For dielectrics, it determines the refractive index $n = \sqrt{\epsilon_\infty}$ (glass $\approx 2.28$, diamond $\approx 5.84$); for noble metals like gold and copper, it captures $d$-band polarization screening.
+2. **`electron_damping` ($\hbar\gamma$, eV)**: Controls how quickly free electrons scatter inside the bulk. Distinguishes mirror-bright silver and gold (`0.02–0.07 eV`) from duller metals like titanium or iron without hardcoding damping constants.
+3. **`refractive_index` ($n \ge 1.0$)**: Sets the bound-electron background refractive index (squared internally to $\epsilon_\infty = n^2$). For dielectrics, it directly gives $n$ (glass $\approx 1.51$, diamond $\approx 2.417$); for noble metals like gold and copper, it captures $d$-band polarization screening.
 4. **`energy_gap` ($E_g$, eV)**: Sets the onset of interband electronic absorption. Determines why quartz ($9\text{ eV}$) is clear, amber/crimson pigments absorb blue/green, and gold ($2.4\text{ eV}$) reflects warm yellow instead of neutral silver.
 5. **`roughness` ($\alpha \in [0.0, 1.0]$)**: Sets surface microfacet RMS slope for GGX specular reflection and Smith masking-shadowing.
 6. **`scattering` ($\sigma_s$, $\text{m}^{-1}$)**: Controls bulk volumetric scattering inside the medium, cleanly separating clear glass and resin ($\sigma_s = 0$) from translucent polymers and opaque ceramics or plastics (high $\sigma_s$) without density cutoffs.
 7. **`excitation` ($\epsilon \in [0.0, 1.0]$)**: Controls non-thermal electronic pumping that turns matter into a physical light emitter.
 
 ### 4.2 Direct Physical Units and `visual.toml` Bounds
-Material properties are declared directly in their physical units so there is no ambiguity around values near or below `1.0` (such as `eps_inf = 1.0` or `damping = 0.04 eV`).
+Material properties are declared directly in their physical units so there is no ambiguity around values near or below `1.0` (such as `refractive_index = 1.0` or `electron_damping = 0.04 eV`).
 
 Workspace domain boundaries are declared in `visual.toml` for validation and optional internal normalization:
 
 | Property | Default Domain | Physical Unit | Physical Scale Rationale |
 | :--- | :--- | :--- | :--- |
 | **`plasma_energy`** | $[0.0, \mathbf{20.0}]$ | $\text{eV}$ | Insulators ($0.0$), Ag/Au ($\approx 9.0$), Cu ($\approx 10.8$), up to dense conductors like Al ($\approx 15.8$). |
-| **`damping`** | $[0.0, \mathbf{5.0}]$ | $\text{eV}$ | Lossless ($0.0$), noble metals ($0.02\text{–}0.07$), up to heavily damped conductors. |
-| **`eps_inf`** | $[1.0, \mathbf{20.0}]$ | dimensionless | Vacuum ($1.0$), fused silica ($\approx 2.12$), glass ($\approx 2.28$), diamond ($\approx 5.84$), $d$-band metals ($\approx 3.7\text{–}10$). |
+| **`electron_damping`** | $[0.0, \mathbf{5.0}]$ | $\text{eV}$ | Lossless ($0.0$), noble metals ($0.02\text{–}0.07$), up to heavily damped conductors. |
+| **`refractive_index`** | $[1.0, \mathbf{5.0}]$ | dimensionless | Vacuum ($1.0$), fused silica ($\approx 1.456$), glass ($\approx 1.51$), diamond ($\approx 2.417$), $d$-band metals ($\approx 1.92\text{–}3.13$). |
 | **`energy_gap`** | $[0.0, \mathbf{10.0}]$ | $\text{eV}$ | Gapless ($0.0$), visible absorption edges ($1.6\text{–}3.1$), diamond ($5.5$), fused quartz ($\approx 9.0$). |
 | **`roughness`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Microfacet RMS slope $\alpha$: mirror ($0.0$) to rough diffuse-like surface ($1.0$). |
 | **`scattering`** | $[0.0, \mathbf{1000.0}]$ | $\text{m}^{-1}$ | Clear optical media ($0.0$) through translucent resins to opaque ceramics and plastics. |
