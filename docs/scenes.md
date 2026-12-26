@@ -4,7 +4,7 @@ Scenes define the master director timeline, camera placement, and placed object 
 
 ---
 
-In VizDL, illumination radiates directly from objects in the scene whose materials have positive excitation ($\epsilon > 0.0$). There are no separate light primitives. A scene consists solely of:
+In VizDL, illumination radiates directly from hot objects in the scene via Planck's law weighted by spectral emissivity. There are no separate light primitives. A scene consists solely of:
 1. Master timeline and clock settings.
 2. The director camera.
 3. Placed object instances.
@@ -42,11 +42,11 @@ start_time = <f64>                # Optional. Default: 0.0. Start timestamp on s
 
 ## 3. Self-Illuminating Scene Example
 
-Here is a complete solar system scene with a self-radiant central star and orbiting planetary bodies. Notice that the star provides physical illumination to the planets through its material excitation:
+Here is a complete solar system scene with a hot central star and orbiting planetary bodies. Notice that the star provides physical illumination to the planets through its material temperature:
 
 ```toml
 name = "planetary_system"
-description = "A central radiant star with orbiting terrestrial and metallic planets"
+description = "A hot central star with orbiting terrestrial and metallic planets"
 duration = 16.0
 fps = 60.0
 loop = true
@@ -60,21 +60,21 @@ animation = "cinematic_orbit"
 # Central self-illuminating star (illuminates the entire system)
 [[objects]]
 name = "helios"
-object = "star_body" # Star object whose material has excitation = 1.0
+object = "star_body" # Star object whose material has temperature = 5778.0
 position = [0.0, 0.0, 0.0]
 scale = 2.0
 
 # Inner metallic planet
 [[objects]]
 name = "inner_planet"
-object = "iron_orb" # Passive metal (plasma_energy > 0.0, excitation = 0.0)
+object = "iron_orb" # Passive metal (mode with natural_energy = 0.0, temperature = 300.0)
 animation = "inner_orbit"
 start_time = 0.0
 
 # Outer crystal planet
 [[objects]]
 name = "outer_planet"
-object = "crystal_orb" # Passive dielectric (energy_gap = 0.95, excitation = 0.0)
+object = "crystal_orb" # Passive dielectric (UV mode only, temperature = 300.0)
 animation = "outer_orbit"
 start_time = 0.0
 ```

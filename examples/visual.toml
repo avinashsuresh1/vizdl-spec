@@ -1,37 +1,42 @@
 name = "VisualWorld"
-description = "Global physical domain boundaries for the 7-parameter condensed-matter material model"
+description = "Global physical domain boundaries for the Version 1.2 oscillator-mode material model"
 
-[properties.plasma_energy]
-# Unit: eV (hbar * omega_p). Insulators = 0.0 eV, Ag/Au ~ 9.0 eV, Cu ~ 10.8 eV, Al ~ 15.8 eV
+[properties.mode_natural_energy]
+# Unit: eV (undamped natural energy hbar * omega_0). 0.0 = free electrons (metals), 1.5-3.5 = visible bands, 4-15 = UV bound modes
 min = 0.0
-max = 20.0
+max = 30.0
 
-[properties.electron_damping]
-# Unit: eV (hbar * gamma). Lossless = 0.0 eV, Ag ~ 0.02 eV, Au ~ 0.07 eV, lossy metals higher
-min = 0.0
-max = 5.0
-
-[properties.refractive_index]
-# Unit: dimensionless high-frequency refractive index (squared internally to eps_inf = n^2). Vacuum = 1.0, glass ~ 1.51, diamond ~ 2.417, noble metals ~ 1.92-3.13
-min = 1.0
-max = 5.0
-
-[properties.energy_gap]
-# Unit: eV (interband / absorption onset E_g). Gapless = 0.0 eV, Au ~ 2.4 eV, Diamond = 5.5 eV, Quartz SiO2 = 9.0 eV
+[properties.mode_damping]
+# Unit: eV (decay / collision energy hbar * gamma). 0.0 = lossless, 0.02-0.07 = noble metals, 0.3-2.0 = broad visible bands
 min = 0.0
 max = 10.0
 
+[properties.mode_strength]
+# Unit: eV^2 (coupling strength S_k). Proportional to electron density times oscillator probability
+min = 0.0
+max = 500.0
+
 [properties.roughness]
-# Unit: dimensionless microfacet RMS slope alpha. 0.0 = specular mirror, 1.0 = rough diffuse-like surface
+# Unit: dimensionless microfacet RMS slope alpha. 0.0 = specular mirror, 1.0 = rough matte surface
 min = 0.0
 max = 1.0
 
-[properties.scattering]
-# Unit: m^-1 (bulk volumetric scattering coefficient sigma_s). Clear glass = 0.0, opaque ceramic/plastic ~ 500-1000+
+[properties.temperature]
+# Unit: K (absolute temperature T). 0.0 = no thermal radiation, 300.0 = room temp, 1273.0 = red-hot metal, 5778.0 = sun
+min = 0.0
+max = 50000.0
+
+[properties.scattering_coefficient]
+# Unit: m^-1 (reference volumetric scattering sigma_s0 at 550 nm). 0.0 = clear medium, 500-1000+ = opaque bulk
 min = 0.0
 max = 1000.0
 
-[properties.excitation]
-# Unit: dimensionless fractional population N_excited / N_total. 0.0 = ground state, 1.0 = inversion
+[properties.scattering_exponent]
+# Unit: dimensionless wavelength power p in sigma_s(lambda) = sigma_s0 * (lambda_0 / lambda)^p. 0.0 = Mie (white), 4.0 = Rayleigh (blue sky)
 min = 0.0
+max = 4.0
+
+[properties.scattering_anisotropy]
+# Unit: dimensionless Henyey-Greenstein asymmetry g. -1.0 = back-scattering, 0.0 = isotropic, 1.0 = forward-scattering
+min = -1.0
 max = 1.0

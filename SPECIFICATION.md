@@ -1,13 +1,13 @@
-# VizDL TOML Schema Specification (Version 1.1)
+# VizDL TOML Schema Specification (Version 1.2)
 
-The complete declarative TOML specification for VizDL (Visual Design Language) Version 1.1.
+The complete declarative TOML specification for VizDL (Visual Design Language) Version 1.2.
 
 ---
 
 ## 0. Physical Domain Configuration (`visual.toml`)
 
-Defines the global physical scale boundaries for condensed-matter properties within a VizDL workspace.
-Material properties are declared in their canonical physical units (`eV`, `m^-1`, or dimensionless). Implementations use `visual.toml` bounds for domain validation and, when needed internally, to map physical values $x$ into dimensionless intervals $[0.0, 1.0]$:
+Defines the global physical scale boundaries for material properties within a VizDL workspace.
+Material properties are declared in their canonical physical units (`eV`, `eV^2`, `K`, `m^-1`, or dimensionless). Implementations use `visual.toml` bounds for domain validation and, when needed internally, to map physical values $x$ into dimensionless intervals $[0.0, 1.0]$:
 
 $$u = \frac{x - \min}{\max - \min} \iff x = \min + u \cdot (\max - \min)$$
 
@@ -16,33 +16,37 @@ $$u = \frac{x - \min}{\max - \min} \iff x = \min + u \cdot (\max - \min)$$
 name = "<string>"                 # Optional. Configuration name (default: "VisualWorld").
 description = "<string>"          # Optional. Description of physical domain scale.
 
-[properties.plasma_energy]        # Free-electron plasma energy domain (hbar * omega_p)
-min = <f64>                       # Minimum plasma energy in eV (default: 0.0 eV, insulators).
-max = <f64>                       # Maximum plasma energy in eV (default: 20.0 eV, dense metals).
+[properties.mode_natural_energy]       # Undamped natural oscillator energy domain (hbar * omega_0)
+min = <f64>                       # Minimum energy in eV (default: 0.0 eV, free electrons).
+max = <f64>                       # Maximum energy in eV (default: 30.0 eV, deep-UV modes).
 
-[properties.electron_damping]     # Electronic collision / Drude damping rate domain (hbar * gamma)
+[properties.mode_damping]         # Oscillator decay / collision energy domain (hbar * gamma)
 min = <f64>                       # Minimum damping energy in eV (default: 0.0 eV, lossless).
-max = <f64>                       # Maximum damping energy in eV (default: 5.0 eV, strongly damped conductors).
+max = <f64>                       # Maximum damping energy in eV (default: 10.0 eV, broad bands).
 
-[properties.refractive_index]     # High-frequency bound-electron refractive index domain (n = sqrt(eps_inf))
-min = <f64>                       # Minimum refractive index (default: 1.0, vacuum).
-max = <f64>                       # Maximum refractive index (default: 5.0, high-index media).
-
-[properties.energy_gap]           # Interband / absorption onset energy domain
-min = <f64>                       # Minimum energy gap in eV (default: 0.0 eV, gapless).
-max = <f64>                       # Maximum energy gap in eV (default: 10.0 eV, deep-UV insulators).
+[properties.mode_strength]        # Oscillator coupling strength domain (S_k)
+min = <f64>                       # Minimum strength in eV^2 (default: 0.0).
+max = <f64>                       # Maximum strength in eV^2 (default: 500.0).
 
 [properties.roughness]            # Microfacet surface roughness domain
 min = <f64>                       # Minimum RMS slope alpha (default: 0.0, specular mirror).
 max = <f64>                       # Maximum RMS slope alpha (default: 1.0, rough matte surface).
 
-[properties.scattering]           # Bulk volumetric scattering coefficient domain
+[properties.temperature]          # Absolute temperature domain (T)
+min = <f64>                       # Minimum temperature in K (default: 0.0 K).
+max = <f64>                       # Maximum temperature in K (default: 50000.0 K).
+
+[properties.scattering_coefficient] # Reference bulk volumetric scattering at 550 nm
 min = <f64>                       # Minimum scattering coefficient in m^-1 (default: 0.0, clear medium).
 max = <f64>                       # Maximum scattering coefficient in m^-1 (default: 1000.0, opaque bulk).
 
-[properties.excitation]           # Resonant electronic excitation domain
-min = <f64>                       # Minimum fractional population (default: 0.0, ground state).
-max = <f64>                       # Maximum fractional population (default: 1.0, complete population inversion).
+[properties.scattering_exponent]  # Scattering wavelength exponent p in (lambda_0 / lambda)^p
+min = <f64>                       # Minimum exponent (default: 0.0, Mie / wavelength-independent).
+max = <f64>                       # Maximum exponent (default: 4.0, Rayleigh).
+
+[properties.scattering_anisotropy] # Henyey-Greenstein scattering asymmetry g
+min = <f64>                       # Minimum asymmetry (default: -1.0, back-scattering).
+max = <f64>                       # Maximum asymmetry (default: 1.0, forward-scattering).
 ```
 
 ### 0.2 Standard Physical Defaults
@@ -50,13 +54,14 @@ Implementations MUST define clearly labelled code-level defaults. When a `visual
 
 | Property | Default Min | Default Max | Physical Unit | Physical Scale Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| `plasma_energy` | `0.0` | `20.0` | $\text{eV}$ | Free-electron plasma energy $\hbar\omega_p$: insulators ($0\text{ eV}$) to dense metals (Ag/Au $\approx 9\text{ eV}$, Al $\approx 15.8\text{ eV}$) |
-| `electron_damping` | `0.0` | `5.0` | $\text{eV}$ | Collision rate $\hbar\gamma$: ideal lossless ($0\text{ eV}$), Ag/Au ($0.02\text{–}0.07\text{ eV}$), lossy metals (Ti/Fe) higher |
-| `refractive_index` | `1.0` | `5.0` | dimensionless | Background refractive index $n = \sqrt{\epsilon_\infty}$ (squared internally to $\epsilon_\infty = n^2$): vacuum ($1.0$), glass ($\approx 1.51$), diamond ($\approx 2.417$), noble-metal $d$-bands ($\approx 1.92\text{–}3.13$) |
-| `energy_gap` | `0.0` | `10.0` | $\text{eV}$ | Interband / absorption onset $E_g$: gapless ($0\text{ eV}$), Au ($\approx 2.4\text{ eV}$), diamond ($5.5\text{ eV}$), quartz ($\approx 9.0\text{ eV}$) |
-| `roughness` | `0.0` | `1.0` | dimensionless | Microfacet RMS slope $\alpha$: specular mirror ($0.0$) to rough diffuse-like surface ($1.0$) |
-| `scattering` | `0.0` | `1000.0` | $\text{m}^{-1}$ | Bulk volumetric scattering $\sigma_s$: optically clear ($0.0$) to opaque ceramics and plastics |
-| `excitation` | `0.0` | `1.0` | dimensionless | Fractional population $N_{\text{excited}} / N_{\text{total}}$: ground ($0.0$) to inversion ($1.0$) |
+| `mode_natural_energy` | `0.0` | `30.0` | $\text{eV}$ | Undamped natural energy $\hbar\omega_0$: free electrons (`0.0`), visible bands (`1.5–3.5`), UV modes (`4–15`) |
+| `mode_damping` | `0.0` | `10.0` | $\text{eV}$ | Decay / collision energy $\hbar\gamma$: lossless (`0.0`), noble metals (`0.02–0.07`), broad bands (`0.3–2.0`) |
+| `mode_strength` | `0.0` | `500.0` | $\text{eV}^2$ | Coupling strength $S_k$ (proportional to electron density times oscillator probability) |
+| `roughness` | `0.0` | `1.0` | dimensionless | Microfacet RMS slope $\alpha$: mirror (`0.0`) to rough matte surface (`1.0`) |
+| `temperature` | `0.0` | `50000.0` | $\text{K}$ | Absolute temperature $T$: room temp (`300`), red-hot metal (`1273`), sun (`5778`) |
+| `scattering_coefficient` | `0.0` | `1000.0` | $\text{m}^{-1}$ | Bulk scattering $\sigma_{s0}$ at $\lambda_0 = 550\text{ nm}$ |
+| `scattering_exponent` | `0.0` | `4.0` | dimensionless | Wavelength power $p$: Mie/white (`0.0`) to Rayleigh/blue sky (`4.0`) |
+| `scattering_anisotropy` | `-1.0` | `1.0` | dimensionless | Henyey-Greenstein asymmetry $g$ |
 
 ---
 
@@ -108,40 +113,48 @@ curvature = <f64> | [<f64>, ...] | [{ power = <u32>, coeff = <f64> }, ...] # Req
 
 ## 2. Materials (`materials/*.toml`)
 
-Defines optical and condensed-matter physical properties using a minimal 7-parameter analytic model that unifies conductors, semiconductors, clear dielectrics, opaque polymers, and emissive matter without arbitrary material-type flags.
+Defines passive and self-radiant hot matter as a parallel bank of passive second-order damped harmonic oscillator modes (`[[modes]]`), surface `roughness`, optional `temperature`, and optional `[scattering]`.
 
-All values are declared directly in their canonical physical units (no implicit `<= 1.0` normalization heuristic, which avoids ambiguity for parameters such as `refractive_index >= 1.0` or `electron_damping` in `0.02–0.5 eV`).
+All values are declared directly in canonical physical units (`eV`, `eV^2`, `K`, `m^-1`, or dimensionless).
 
-### 2.1 Unified Analytic Optical Model
-The complex relative permittivity $\tilde{\epsilon}(\omega)$ combines bound-electron screening ($\epsilon_\infty = n^2$ from `refractive_index`), free-electron Drude response, and interband onset absorption:
+### 2.1 Unified Oscillator-Mode Model
+Each mode is a second-order Laplace transfer function $H_k(s) = S_k / (s^2 + \Gamma_k s + E_{0,k}^2)$. Summing all modes in parallel and evaluating along the Fourier axis ($s = -iE$, photon energy $E = \hbar\omega$ in eV) gives the complex relative permittivity:
 
-$$\tilde{\epsilon}(\omega) = \epsilon_\infty - \frac{\omega_p^2}{\omega^2 + i\gamma\omega} + \tilde{\epsilon}_{\text{interband}}(\omega; E_g)$$
+$$\tilde{\epsilon}(E) = 1 + \sum_k \frac{S_k}{E_{0,k}^2 - E^2 - i\,\Gamma_k E}$$
 
-- When `plasma_energy = 0.0`, the Drude term vanishes and the material behaves as a dielectric with refractive index $n = \text{refractive\_index}$ ($\epsilon_\infty = n^2$) below `energy_gap`.
-- When `plasma_energy > 0.0`, the Drude term drives metallic reflection, with `electron_damping` controlling specular efficiency and `refractive_index` ($\epsilon_\infty = n^2$) + `energy_gap` capturing interband color (e.g., gold, copper vs. silver, aluminum).
-- Complex refractive index $\tilde{n}(\omega) = n(\omega) + i\kappa(\omega) = \sqrt{\tilde{\epsilon}(\omega)}$ ($\kappa \ge 0$) drives exact unpolarized complex Fresnel reflectance $R(\theta, \omega)$ and Beer–Lambert extinction $T(\lambda) = \exp(-4\pi\kappa(\lambda) d / \lambda)$.
-- Bulk volumetric scattering is governed by `scattering` ($\sigma_s$), while surface microfacet distribution and masking-shadowing are governed by `roughness` ($\alpha$).
-- Light emission is defined by electronic excitation (`excitation > 0.0`); no external light entities exist.
+- **`natural_energy = 0.0`** yields free conduction electrons (Drude metallic response) automatically with no separate metal formula or `is_metal` flag.
+- **`natural_energy > 0.0`** in the UV yields clear dielectrics with natural chromatic dispersion; in the visible band it yields selective absorption color.
+- With $E_{0,k} \ge 0$, $\Gamma_k \ge 0$, and $S_k \ge 0$, all poles lie in the left half of the s-plane, guaranteeing passivity, stability, and Kramers–Kronig consistency.
+- Complex refractive index $\tilde{n}(E) = n(E) + i\kappa(E) = \sqrt{\tilde{\epsilon}(E)}$ ($\kappa \ge 0$) drives exact unpolarized complex Fresnel reflectance $R(\theta, E)$ and Beer–Lambert extinction $T(\lambda) = \exp(-4\pi\kappa(\lambda) d / \lambda)$, conserving energy ($R + T + A = 1$).
+- Optional `[scattering]` applies $\sigma_s(\lambda) = \sigma_{s0}(\lambda_0 / \lambda)^p$ ($\lambda_0 = 550\text{ nm}$) with Henyey-Greenstein asymmetry $g$.
+- Optional `temperature` ($T$ in K, default `300.0`) drives thermal radiation via Planck's law weighted by spectral emissivity $\varepsilon(E)$ ($\varepsilon(E) = 1 - R(E)$ for opaque bodies by Kirchhoff's law).
 
 ### 2.2 Separation of Concerns
 Material definitions describe **intrinsic matter only**:
 - Physical **optical path thickness** $d$ ($\text{m}$) belongs to object geometry.
-- **Lighting / environment radiance** belongs to the scene.
+- **Environment / sky** belongs to the scene.
 - **Exposure / display tone mapping** belongs to the camera.
 
-*(Implementations may optionally support tabulated $(n(\lambda), \kappa(\lambda))$ spectral datasets as a future extension when measured laboratory curves are required beyond the 7-parameter analytic model.)*
+*(Fluorescence, non-thermal cold emission such as LEDs/lasers via chemical potential $\mu$, anisotropic crystals, and tabulated $(n(\lambda), \kappa(\lambda))$ measurements are deferred beyond Version 1.2.)*
 
 ### 2.3 Schema
 ```toml
 name = "<string>"                 # Required. Unique material identifier.
 description = "<string>"          # Optional.
-plasma_energy = <f64>             # Required. Free-electron plasma energy (hbar * omega_p) in eV (>= 0.0; 0.0 for insulators).
-electron_damping = <f64>          # Required. Electronic collision rate (hbar * gamma) in eV (>= 0.0).
-refractive_index = <f64>          # Required. High-frequency bound-electron refractive index (>= 1.0; squared internally to eps_inf = n^2).
-energy_gap = <f64>                # Required. Interband / absorption onset energy (E_g) in eV (>= 0.0).
 roughness = <f64>                 # Required. Microfacet roughness RMS slope alpha in [0.0, 1.0].
-scattering = <f64>                # Required. Bulk volumetric scattering coefficient (sigma_s) in m^-1 (>= 0.0).
-excitation = <f64>                # Optional. Default: 0.0. Fractional electronic excitation (emission) in [0.0, 1.0].
+temperature = <f64>               # Optional. Default: 300.0. Absolute temperature T in Kelvin (>= 0.0).
+
+# Required (at least one). Passive second-order oscillator modes.
+[[modes]]
+natural_energy = <f64>                 # Required. Undamped natural energy (hbar * omega_0) in eV (>= 0.0; 0.0 for free electrons).
+damping = <f64>                   # Required. Decay / collision energy (hbar * gamma) in eV (>= 0.0).
+strength = <f64>                  # Required. Coupling strength S_k in eV^2 (>= 0.0).
+
+# Optional bulk volumetric scattering (omitted = zero scattering / clear medium).
+[scattering]
+coefficient = <f64>               # Required (if block present). Reference scattering sigma_s0 at 550 nm in m^-1 (>= 0.0).
+exponent = <f64>                  # Optional. Default: 0.0. Wavelength power p (0.0 = Mie/white, 4.0 = Rayleigh/blue sky).
+anisotropy = <f64>                # Optional. Default: 0.0. Henyey-Greenstein asymmetry g in [-1.0, 1.0].
 ```
 
 ---
@@ -220,7 +233,7 @@ scale = <f64> | [<f64>, <f64>, <f64>] # Optional. Default: 1.0.
 
 ## 5. Animations (`animations/*.toml`)
 
-Defines the 4 pillars of animation: trajectory sweep, axis revolution, shape morphing, and excitation glow modulation.
+Defines the 4 pillars of animation: trajectory sweep, axis revolution, shape morphing, and temperature modulation.
 
 ```toml
 name = "<string>"                 # Required. Unique animation identifier.
@@ -249,10 +262,10 @@ timing = "<string>"               # Optional. Default: "linear". Pacing curve in
 target_object = "<string>"        # Required (if morph block present). Identifier referencing target object in objects/*.toml.
 timing = "<string>"               # Optional. Default: "linear". Pacing curve in profiles/*.toml or easing.
 
-# --- Pillar 4: Excitation Glow Modulation ---
-[excitation]                      # Optional.
-start = <f64>                     # Required (if excitation block present). Excitation at start (u = 0.0). Range: [0.0, 1.0].
-end = <f64>                       # Required (if excitation block present). Excitation at end (u = 1.0). Range: [0.0, 1.0].
+# --- Pillar 4: Temperature Modulation ---
+[temperature]                     # Optional.
+start = <f64>                     # Required (if temperature block present). Temperature at start (u = 0.0) in K (>= 0.0).
+end = <f64>                       # Required (if temperature block present). Temperature at end (u = 1.0) in K (>= 0.0).
 timing = "<string>"               # Optional. Default: "linear". Pacing curve in profiles/*.toml or easing.
 
 # --- Director Camera Track ---
@@ -280,7 +293,7 @@ timing = "<string>"               # Optional. Default: "linear". Pacing curve in
 ## 6. Scenes (`scenes/*.toml`)
 
 Defines master timeline, camera placement, and placed object instances.
-Light is emitted physically by objects whose materials have excitation > 0.0 (no external light primitives).
+Light is emitted physically by hot objects via Planck's law weighted by spectral emissivity (no external light primitives).
 
 ```toml
 name = "<string>"                 # Required. Unique scene identifier.

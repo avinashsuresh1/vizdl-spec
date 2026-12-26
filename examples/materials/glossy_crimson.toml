@@ -1,8 +1,18 @@
 name = "glossy_crimson"
-description = "Opaque pigmented dielectric polymer with selective blue-green absorption and high bulk scattering"
-plasma_energy = 0.0
-electron_damping = 0.0
-refractive_index = 1.5
-energy_gap = 2.15
+description = "Opaque crimson dielectric with visible blue-green absorption mode, clear UV coat, and white bulk scattering"
 roughness = 0.15
-scattering = 800.0
+
+[[modes]]
+natural_energy = 2.55
+damping = 0.45
+strength = 1.2
+
+[[modes]]
+natural_energy = 10.0
+damping = 0.0
+strength = 118.0
+
+[scattering]
+coefficient = 800.0
+exponent = 0.0
+anisotropy = 0.0

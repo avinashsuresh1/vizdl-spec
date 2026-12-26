@@ -1,8 +1,8 @@
 name = "dielectric_glass"
-description = "Pure optical glass with wide bandgap, zero plasma density, and zero bulk scattering"
-plasma_energy = 0.0
-electron_damping = 0.0
-refractive_index = 1.51
-energy_gap = 9.0
+description = "Clear optical glass with one lossless UV oscillator mode (n ~ 1.52 with natural dispersion)"
 roughness = 0.02
-scattering = 0.0
+
+[[modes]]
+natural_energy = 12.0
+damping = 0.0
+strength = 184.0

@@ -1,0 +1,9 @@
+name = "thermal_pulse"
+description = "Thermal radiation pulse varying surface temperature between warm glow and solar peak"
+duration = 4.0
+loop = true
+
+[temperature]
+start = 1800.0
+end = 5778.0
+timing = "ease_in_out"

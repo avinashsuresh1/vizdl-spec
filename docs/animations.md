@@ -1,6 +1,6 @@
 # Animations in VizDL
 
-Animations define time-dependent kinematics, topological mesh morphing, radiant luminescence modulation, and camera choreography.
+Animations define time-dependent kinematics, topological mesh morphing, temperature modulation, and camera choreography.
 
 ---
 
@@ -11,7 +11,7 @@ In VizDL, animation is strictly partitioned into four physical and geometric pil
 1. **Trajectory Sweep**: Moving an object along a 3D intrinsic curve path.
 2. **Axis Revolution**: Orbiting or spinning an object around a directional axis.
 3. **Shape Morphing**: Interpolating vertex positions between two congruent mesh assemblies.
-4. **Excitation Glow Modulation**: Varying electronic pumping to cause radiant pulsing.
+4. **Temperature Modulation**: Varying material temperature to produce heating, cooling, or thermal glow pulses.
 
 ---
 
@@ -44,10 +44,10 @@ timing = "<string>"               # Optional. Default: "linear". Pacing curve in
 target_object = "<string>"        # Required (if morph block present). Target object in objects/*.toml.
 timing = "<string>"               # Optional. Default: "linear". Pacing curve in profiles/*.toml or easing.
 
-# --- Pillar 4: Excitation Glow Modulation ---
-[excitation]                      # Optional.
-start = <f64>                     # Required (if excitation block present). Excitation at start. Range: [0.0, 1.0].
-end = <f64>                       # Required (if excitation block present). Excitation at end. Range: [0.0, 1.0].
+# --- Pillar 4: Temperature Modulation ---
+[temperature]                     # Optional.
+start = <f64>                     # Required (if temperature block present). Temperature at start in K (>= 0.0).
+end = <f64>                       # Required (if temperature block present). Temperature at end in K (>= 0.0).
 timing = "<string>"               # Optional. Default: "linear". Pacing curve in profiles/*.toml or easing.
 
 # --- Director Camera Track ---
@@ -88,8 +88,8 @@ The `timing` parameter determines how normalized time $t / \text{duration} \in [
 
 ## 4. Examples
 
-### Orbital Revolution with Excitation Surge
-An object revolving around the Z-axis while surging from passive ground state ($\epsilon = 0.0$) to intense radiant bloom ($\epsilon = 1.0$):
+### Orbital Revolution with Heating Pulse
+An object revolving around the Z-axis while heating from dark room temperature (`300 K`) to white-hot emission (`5778 K`):
 
 ```toml
 name = "orbital_surge"
@@ -103,9 +103,9 @@ angle = 360.0
 offset = 5.0
 timing = "ease_in_out"
 
-[excitation]
-start = 0.0
-end = 1.0
+[temperature]
+start = 300.0
+end = 5778.0
 timing = "ease_in"
 ```
 

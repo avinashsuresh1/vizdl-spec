@@ -1,8 +1,13 @@
 name = "mirror_metal"
-description = "Polished silver-like conductor with high Drude plasma energy and low collision damping"
-plasma_energy = 9.0
-electron_damping = 0.02
-refractive_index = 1.924
-energy_gap = 3.9
+description = "Polished silver-like conductor: one free-electron mode (natural_energy = 0) and one UV bound-electron mode"
 roughness = 0.04
-scattering = 0.0
+
+[[modes]]
+natural_energy = 0.0
+damping = 0.02
+strength = 81.0
+
+[[modes]]
+natural_energy = 5.0
+damping = 0.4
+strength = 65.0

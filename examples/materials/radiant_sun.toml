@@ -1,9 +1,14 @@
 name = "radiant_sun"
-description = "Active matter with maximum quantum electronic pumping and opaque diffusive surface"
-plasma_energy = 0.0
-electron_damping = 0.0
-refractive_index = 1.0
-energy_gap = 2.6
+description = "Hot solar photosphere radiating near-blackbody spectrum at 5778 K via broadband damped plasma"
 roughness = 0.55
-scattering = 1000.0
-excitation = 1.0
+temperature = 5778.0
+
+[[modes]]
+natural_energy = 0.0
+damping = 2.0
+strength = 4.0
+
+[scattering]
+coefficient = 1000.0
+exponent = 0.0
+anisotropy = 0.0

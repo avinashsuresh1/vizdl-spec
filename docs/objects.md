@@ -68,7 +68,7 @@ scale = 1.2
 [[components]]
 name = "navigation_beacon"
 mesh = "micro_sphere"
-material = "radiant_beacon" # Override to glowing material (excitation > 0)
+material = "radiant_beacon" # Override to hot glowing material (high temperature)
 position = [0.0, 0.0, 3.2]
 scale = 0.3
 ```

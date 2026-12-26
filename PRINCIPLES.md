@@ -1,4 +1,4 @@
-# Principles of VizDL (Version 1.1)
+# Principles of VizDL (Version 1.2)
 
 This document explains the core ideas behind VizDL (Visual Design Language). It covers how curves, 3D shapes, materials, light, and motion are modeled.
 
@@ -6,14 +6,14 @@ This document explains the core ideas behind VizDL (Visual Design Language). It 
 
 ## 1. Overview
 
-VizDL is built around a simple premise: describing 3D scenes using consistent physical and geometric ideas.
+VizDL is built around a simple premise: describing 3D scenes using a small set of consistent physical and geometric ideas.
 
 Rather than treating shapes as arbitrary meshes, colors as arbitrary paints, and lights as invisible points in space, VizDL connects these concepts:
 - **Curves** are described by how much they bend (curvature).
 - **Surfaces** are made by sweeping or revolving curves.
 - **Rotations** happen in 2D planes, avoiding alignment problems like gimbal lock.
-- **Materials** are defined by a minimal 7-parameter physical model (`plasma_energy`, `electron_damping`, `refractive_index`, `energy_gap`, `roughness`, `scattering`, `excitation`) that unifies metals and dielectrics and conserves energy ($R + T + A = 1$).
-- **Light** is emitted by excited matter rather than separate light bulbs.
+- **Materials** are modeled as a small bank of damped harmonic oscillator modes (`natural_energy`, `damping`, `strength`) — the same second-order transfer function used in vibrations and analog filters — plus `roughness`, optional `temperature`, and optional `[scattering]`.
+- **Light** is emitted by hot matter via Planck's law rather than separate light bulbs.
 - **Motion** is organized into four basic transformations.
 
 ---
@@ -56,69 +56,71 @@ Behind the scenes, these planar rotations map to **rotors** in 3D Geometric Alge
 
 ---
 
-## 4. Materials and the 7-Parameter Physical Model
+## 4. Materials as a Unified Filter Bank
 
-In VizDL, materials do not use arbitrary RGB color pickers or binary `is_metal` switches. Instead, material appearance comes from seven irreducible physical parameters representing real condensed-matter quantities:
+### 4.1 One Equation Across Domains
+In mechanical vibrations, analog RLC circuits, acoustics, and optics, a linear resonant system obeys the same second-order differential equation:
 
-```toml
-plasma_energy = <f64>   # Free-electron plasma energy (hbar * omega_p, eV)
-electron_damping = <f64> # Electronic collision rate (hbar * gamma, eV)
-refractive_index = <f64> # High-frequency bound-electron refractive index (dimensionless, >= 1.0; squared internally to eps_inf = n^2)
-energy_gap = <f64>      # Interband / absorption onset energy (E_g, eV)
-roughness = <f64>       # Microfacet RMS slope alpha (dimensionless, [0.0, 1.0])
-scattering = <f64>      # Bulk volumetric scattering coefficient (sigma_s, m^-1)
-excitation = <f64>      # Optional: fractional electronic pumping for emission ([0.0, 1.0])
-```
+$$m\ddot{x} + c\dot{x} + kx = F(t)$$
 
-### 4.1 Why Seven Parameters?
-Fewer parameters force hidden heuristics — such as guessing whether a material is a metal, hardcoding collision damping, fixing a dielectric background permittivity, or inferring bulk opacity from electron density. Each of the seven parameters controls a distinct physical degree of freedom:
+Its Laplace transfer function is:
 
-1. **`plasma_energy` ($\hbar\omega_p$, eV)**: Measures free conduction electrons. Setting it to `0.0` removes the Drude term completely (insulator/dielectric), while `8–16 eV` produces conductors (metals) naturally without an `is_metal` threshold.
-2. **`electron_damping` ($\hbar\gamma$, eV)**: Controls how quickly free electrons scatter inside the bulk. Distinguishes mirror-bright silver and gold (`0.02–0.07 eV`) from duller metals like titanium or iron without hardcoding damping constants.
-3. **`refractive_index` ($n \ge 1.0$)**: Sets the bound-electron background refractive index (squared internally to $\epsilon_\infty = n^2$). For dielectrics, it directly gives $n$ (glass $\approx 1.51$, diamond $\approx 2.417$); for noble metals like gold and copper, it captures $d$-band polarization screening.
-4. **`energy_gap` ($E_g$, eV)**: Sets the onset of interband electronic absorption. Determines why quartz ($9\text{ eV}$) is clear, amber/crimson pigments absorb blue/green, and gold ($2.4\text{ eV}$) reflects warm yellow instead of neutral silver.
-5. **`roughness` ($\alpha \in [0.0, 1.0]$)**: Sets surface microfacet RMS slope for GGX specular reflection and Smith masking-shadowing.
-6. **`scattering` ($\sigma_s$, $\text{m}^{-1}$)**: Controls bulk volumetric scattering inside the medium, cleanly separating clear glass and resin ($\sigma_s = 0$) from translucent polymers and opaque ceramics or plastics (high $\sigma_s$) without density cutoffs.
-7. **`excitation` ($\epsilon \in [0.0, 1.0]$)**: Controls non-thermal electronic pumping that turns matter into a physical light emitter.
+$$H(s) = \frac{S}{s^2 + \gamma s + \omega_0^2}$$
 
-### 4.2 Direct Physical Units and `visual.toml` Bounds
-Material properties are declared directly in their physical units so there is no ambiguity around values near or below `1.0` (such as `refractive_index = 1.0` or `electron_damping = 0.04 eV`).
-
-Workspace domain boundaries are declared in `visual.toml` for validation and optional internal normalization:
-
-| Property | Default Domain | Physical Unit | Physical Scale Rationale |
+| Role | Mechanics | Electronics (RLC) | Optics (VizDL) |
 | :--- | :--- | :--- | :--- |
-| **`plasma_energy`** | $[0.0, \mathbf{20.0}]$ | $\text{eV}$ | Insulators ($0.0$), Ag/Au ($\approx 9.0$), Cu ($\approx 10.8$), up to dense conductors like Al ($\approx 15.8$). |
-| **`electron_damping`** | $[0.0, \mathbf{5.0}]$ | $\text{eV}$ | Lossless ($0.0$), noble metals ($0.02\text{–}0.07$), up to heavily damped conductors. |
-| **`refractive_index`** | $[1.0, \mathbf{5.0}]$ | dimensionless | Vacuum ($1.0$), fused silica ($\approx 1.456$), glass ($\approx 1.51$), diamond ($\approx 2.417$), $d$-band metals ($\approx 1.92\text{–}3.13$). |
-| **`energy_gap`** | $[0.0, \mathbf{10.0}]$ | $\text{eV}$ | Gapless ($0.0$), visible absorption edges ($1.6\text{–}3.1$), diamond ($5.5$), fused quartz ($\approx 9.0$). |
-| **`roughness`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Microfacet RMS slope $\alpha$: mirror ($0.0$) to rough diffuse-like surface ($1.0$). |
-| **`scattering`** | $[0.0, \mathbf{1000.0}]$ | $\text{m}^{-1}$ | Clear optical media ($0.0$) through translucent resins to opaque ceramics and plastics. |
-| **`excitation`** | $[0.0, \mathbf{1.0}]$ | dimensionless | Fractional population inversion $N_{\text{excited}} / N_{\text{total}}$: ground state ($0.0$) to inversion ($1.0$). |
+| **Inertia** | Mass $m$ | Inductance $L$ | Electron mass $m_e$ |
+| **Loss** | Damper $c$ | Resistance $R$ | `damping` ($\hbar\gamma$) |
+| **Restoring force** | Spring $k$ | Inverse cap $1/C$ | `natural_energy` ($\hbar\omega_0$) |
+| **Gain / coupling** | Participation | Stage gain | `strength` ($S$) |
 
-### 4.3 Unified Optical Response and Separation of Concerns
-The complex dielectric function unifies conductors and dielectrics in a single equation:
+A material is simply a short list of these modes wired in parallel, evaluated along the Fourier axis ($s = -iE$, with photon energy $E = \hbar\omega$ in eV):
 
-$$\tilde{\epsilon}(\omega) = \epsilon_\infty - \frac{\omega_p^2}{\omega^2 + i\gamma\omega} + \tilde{\epsilon}_{\text{interband}}(\omega; E_g)$$
+$$\tilde{\epsilon}(E) = 1 + \sum_k \frac{S_k}{E_{0,k}^2 - E^2 - i\,\Gamma_k E}$$
 
-From $\tilde{n}(\omega) = \sqrt{\tilde{\epsilon}(\omega)} = n(\omega) + i\kappa(\omega)$, exact unpolarized complex Fresnel reflectance and Beer–Lambert extinction emerge directly, conserving energy everywhere:
+### 4.2 Why Three Numbers per Mode?
+In the Laplace s-plane, each mode is a damped sine wave $h(t) \propto S\,e^{-(\gamma/2)t}\sin(\omega_d t)$:
+
+1. **`natural_energy` ($E_0 = \hbar\omega_0$, eV)** — *where* it acts (the imaginary part of the pole for underdamped modes). Putting $E_0 = 0.0$ removes the spring and gives free conduction electrons (metals) without any separate Drude formula or `is_metal` flag. Using undamped $E_0$ also handles overdamped and free-electron modes cleanly where $\omega_d$ vanishes.
+2. **`damping` ($\Gamma = \hbar\gamma$, eV)** — *how fast it decays and how wide it is* (the real part of the pole, $\sigma = -\gamma/2$). Small damping gives crisp, lossless bending or mirror reflection; larger damping gives broad color absorption and turns light into heat.
+3. **`strength` ($S$, $\text{eV}^2$)** — *how strongly it couples to light* (the residue multiplying the impulse response). Proportional to electron density times transition probability, it separates air from glass and a drop of dye from pure pigment.
+
+Because $E_0$, $\Gamma$, and $S$ come from different physical origins (bond stiffness, collisions, and electron density), they are independent — though the total strength across all modes is bounded by total electron density (the f-sum rule), and radiation sets a tiny theoretical floor on damping.
+
+### 4.3 Causality and Energy Conservation Come for Free
+As long as `natural_energy >= 0`, `damping >= 0`, and `strength >= 0`, every pole stays in the left half of the Laplace s-plane:
+- The material is guaranteed **passive and stable**.
+- Real and imaginary parts of $\tilde{\epsilon}(E)$ automatically obey the **Kramers–Kronig relation** (the optical equivalent of the Bode gain–phase relation).
+- From $\tilde{n}(E) = \sqrt{\tilde{\epsilon}(E)} = n(E) + i\kappa(E)$, exact unpolarized complex Fresnel reflectance and Beer–Lambert extinction emerge directly, conserving energy everywhere:
 
 $$\text{Reflected} + \text{Transmitted} + \text{Absorbed} = 1.0$$
 
-To keep materials strictly intrinsic, **thickness** $d$ belongs to object geometry, **lighting/environment** belongs to the scene, and **exposure/tone mapping** belongs to the camera. When exact laboratory optical curves are required beyond the 7-parameter analytic model, tabulated $(n(\lambda), \kappa(\lambda))$ spectra can be layered as a future extension.
+*(In RF/electronics terms, normal Fresnel reflection $\Gamma = (1 - \tilde{n})/(1 + \tilde{n})$ is literally the impedance mismatch formula $(Z - Z_0)/(Z + Z_0)$ against free space.)*
+
+### 4.4 What the Oscillator Bank Does *Not* Cover Alone
+A linear bank of `[[modes]]` handles reflection, refraction, dispersion, metals, pigments, and thin-film interference. Three small additions sit beside it to cover the rest of everyday and celestial appearance:
+
+1. **`temperature` ($T$, K)** — how strongly thermal collisions shake those oscillators. Drives emission via Planck's law (weighted by spectral emissivity), explaining why metal glows red around 1273 K (1000 °C) and the sun glows white at 5778 K.
+2. **`[scattering]`** — wavelength-scale particles or density fluctuations (such as air molecules giving a blue sky via Rayleigh scattering, $p = 4$, or cloud droplets giving white light via Mie scattering, $p = 0$).
+3. **`roughness` ($\alpha \in [0.0, 1.0]$)** — microfacet surface geometry (matte vs. polished), not chemistry.
+
+To keep materials strictly intrinsic, **thickness** $d$ belongs to object geometry, **environment** belongs to the scene, and **exposure / tone mapping** belongs to the camera.
+
+*(Non-linear or frequency-shifting effects such as fluorescence, non-thermal cold emission like LEDs/lasers, anisotropic crystals, and measured $(n, \kappa)$ tables are intentionally deferred beyond Version 1.2.)*
 
 ---
 
-## 5. Light as Glowing Matter
+## 5. Light as Hot Matter
 
-In nature, light is not an invisible mathematical point floating in empty space; it comes from physical objects whose atoms are excited—such as a hot filament, an LED diode, or the sun.
+In nature, light is not an invisible mathematical point floating in empty space; it comes from physical matter whose charges are moving — such as a hot filament, glowing metal, or the sun.
 
-In VizDL, **there are no standalone light entities**. Instead, light is produced by any regular object whose material has an `excitation` value greater than zero ($\epsilon > 0$):
+In VizDL v1.2, **there are no standalone light entities**. Instead, light is produced by any object whose material has a high enough `temperature` ($T > 0$):
 
-- $\epsilon = 0.0$: Regular passive material.
-- $\epsilon > 0.0$: The material glows, emitting light into the scene at its characteristic wavelength.
+- At room temperature ($300\text{ K}$), thermal radiation sits deep in the infrared — effectively dark to the human eye.
+- Around $1273\text{ K}$ ($1000\ ^\circ\text{C}$), the short-wavelength tail of Planck's curve enters red visible light.
+- Around $5778\text{ K}$, thermal radiation spans the whole visible spectrum and appears bright white (the sun).
 
-To create a lamp, laser, or star in VizDL, you simply place an object in the scene and assign it a material with non-zero excitation.
+By Kirchhoff's law, a material emits best at the same frequencies where it absorbs best.
 
 ---
 
@@ -129,7 +131,7 @@ All movement and changes over time fit into four basic categories:
 1. **Sweep**: Moving an object along a 3D curve path.
 2. **Revolve**: Spinning or orbiting an object around a directional axis.
 3. **Morph**: Smoothly blending the shape of one mesh into another.
-4. **Excitation**: Changing how brightly a material glows over time (e.g. pulsing or fading).
+4. **Temperature**: Changing how hot a material is over time (heating up, cooling down, or pulsing).
 
 ### Timing and Pacing
 Every animation has a `duration` and a `timing` parameter. Timing controls how the motion progresses over time:

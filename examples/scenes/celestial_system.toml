@@ -14,7 +14,7 @@ fov = 50.0
 name = "sun"
 object = "celestial_sun"
 position = [0.0, 0.0, 0.0]
-animation = "excitation_pulse"
+animation = "thermal_pulse"
 
 # Orbiting satellite illuminated by the sun
 [[objects]]
